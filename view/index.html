@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://accounts.google.com/gsi/client; connect-src https://www.googleapis.com; img-src 'self' blob: data:; font-src blob: data:; style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style; frame-src 'self' https://accounts.google.com/">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://accounts.google.com/gsi/client; connect-src https://www.googleapis.com https://accounts.google.com/gsi/; img-src 'self' blob: data:; font-src blob: data:; style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style; frame-src 'self' https://accounts.google.com/gsi/ https://accounts.google.com/">
 <meta name="referrer" content="no-referrer">
 <title>자기앞엽서 · PC에서 보기</title>
 <link rel="stylesheet" href="view.css">
@@ -47,6 +47,6 @@
 
 <script src="config.js"></script>
 <script src="view.js"></script>
-<script src="https://accounts.google.com/gsi/client" async defer onload="window.gisReady && window.gisReady()"></script>
+<script src="https://accounts.google.com/gsi/client" async defer></script>
 </body>
 </html>

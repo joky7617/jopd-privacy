@@ -16,6 +16,7 @@
   // ---- 1. 구글 로그인 (토큰만, 앱 전용 폴더 권한 하나) ------------------------------------
   let tokenClient = null;
   window.gisReady = () => {
+    if (tokenClient) return;
     if (!window.JAGIAP_CLIENT_ID || window.JAGIAP_CLIENT_ID.startsWith("여기에")) {
       msg("아직 설정 중이에요 (구글 클라이언트 ID 가 없어요).");
       return;
@@ -30,7 +31,16 @@
       },
     });
   };
+  // 구글 스크립트가 다 오면 준비 (페이지 보안 정책상 onload 속성 대신 여기서 기다린다)
+  const gisLoaded = () => !!(window.google && google.accounts && google.accounts.oauth2);
+  let waited = 0;
+  const wait = setInterval(() => {
+    waited += 200;
+    if (gisLoaded()) { clearInterval(wait); window.gisReady(); }
+    else if (waited >= 15000) { clearInterval(wait); msg("구글 로그인을 불러오지 못했어요. 광고 차단 확장을 잠시 끄고 새로고침해 주세요."); }
+  }, 200);
   $("login").onclick = () => {
+    if (!tokenClient && gisLoaded()) window.gisReady();
     if (!tokenClient) { msg("구글 로그인을 불러오는 중이에요. 잠시 뒤 다시 눌러 주세요."); return; }
     tokenClient.requestAccessToken();
   };
