@@ -7,7 +7,15 @@
   const VIEW_NAME = "jagiap-view.jgap";
   const BASE = "https://jagiap.local/";
   const $ = (id) => document.getElementById(id);
-  const msg = (t) => { $("msg").textContent = t || ""; };
+  // 기다리는 동안·알림: 꾸벅이는 친구와 한 문장 (앱 WaitingFriend 와 같게)
+  const calm = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const sleep = (ms) => new Promise((r) => setTimeout(r, calm ? 0 : ms));
+  function msg(t, busy = false, art = "owl_0") {
+    $("msg").textContent = t || "";
+    $("wait").hidden = !t;
+    $("wait").classList.toggle("busy", busy);
+    $("wait-art").src = "img/" + art + ".webp";
+  }
 
   let token = null;
   let encrypted = null; // 내려받은 암호문 (ArrayBuffer)
@@ -54,13 +62,13 @@
 
   async function fetchView() {
     try {
-      msg("드라이브에서 찾는 중이에요…");
+      msg("부엉이가 드라이브에서 엽서 상자를 찾고 있어요", true);
       const q = "?spaces=appDataFolder&pageSize=100&orderBy=" + encodeURIComponent("modifiedTime desc") +
         "&fields=" + encodeURIComponent("files(id,name,size,modifiedTime)");
       const files = (await (await drive("/files" + q)).json()).files || [];
       const f = files.find((x) => x.name === VIEW_NAME);
-      if (!f) { msg("드라이브에 보기 묶음이 없어요. 폰에서 「지금 백업하기」를 한 번 눌러 주세요."); return; }
-      msg("내려받는 중이에요…");
+      if (!f) { msg("드라이브에 아직 엽서 상자가 없어요. 폰에서 「지금 백업하기」를 한 번 눌러 주세요."); return; }
+      msg("상자를 안고 오는 중이에요", true);
       encrypted = await (await drive("/files/" + encodeURIComponent(f.id) + "?alt=media")).arrayBuffer();
       $("made").textContent = "(" + new Date(f.modifiedTime).toLocaleDateString("ko-KR") + " 백업)";
       $("step-login").hidden = true;
@@ -149,18 +157,27 @@
     ev.preventDefault();
     const pw = $("pw").value;
     if (!pw || !encrypted) return;
-    msg("푸는 중이에요…");
+    msg("먼지를 후 불고 상자를 여는 중이에요", true, "owl_1");
+    $("pw-owl").src = "img/owl_1.webp";
     let plain = null;
     for (const bytes of pwVariants(pw)) {
       try { plain = await decrypt(encrypted, bytes); break; } catch (_) { /* 다음 방식 */ }
     }
     $("pw").value = "";
-    if (!plain) { msg("비밀번호가 틀렸거나 파일이 손상됐어요."); return; }
+    if (!plain) {
+      $("pw-owl").src = "img/owl_0.webp";
+      msg("비밀번호가 맞지 않아요. 한 번 더 넣어 주세요.");
+      $("pw").focus();
+      return;
+    }
     try {
       const files = await unzip(plain);
       plain = null;
-      show(files);
+      // 뚜껑 들기 → 엽서 건네기 (앱의 상자 꺼내기와 같은 순서)
       msg("");
+      $("pw-owl").src = "img/owl_2.webp"; await sleep(450);
+      $("pw-owl").src = "img/owl_3.webp"; await sleep(700);
+      show(files);
     } catch (e) { msg(e.message); }
   };
 
@@ -176,7 +193,7 @@
     }
     const index = JSON.parse(new TextDecoder().decode(files.get("index.json")));
     const nav = $("pages"); nav.textContent = "";
-    const groups = { calendar: "우표 달력", book: "엽서 책자" };
+    const groups = { calendar: "우표 달력", book: "기록 책자" };
     let first = null;
     for (const kind of Object.keys(groups)) {
       const list = index.pages.filter((p) => p.kind === kind);
@@ -202,9 +219,19 @@
     if (first) open(first[0], first[1]);
   }
 
-  $("print").onclick = () => {
+  // 인쇄소 나무늘보: 손잡이를 천천히 돌리다가 → 인쇄 창 → 갓 뽑은 종이를 건넨다
+  const sloth = (pose, word) => { $("sloth").src = "img/sloth_" + pose + ".webp"; $("sloth").classList.toggle("cranking", pose === 1); $("press-word").textContent = word || ""; };
+  $("print").onclick = async () => {
     const w = $("frame").contentWindow;
-    if (w) { w.focus(); w.print(); }
+    if (!w) return;
+    $("print").disabled = true;
+    sloth(1, "천천히 찍고 있어요");
+    await sleep(900);
+    w.focus(); w.print();
+    sloth(2, "");
+    $("print").disabled = false;
+    await sleep(1600);
+    sloth(0, "");
   };
 
   window.addEventListener("pagehide", () => { urls.forEach(URL.revokeObjectURL); urls = []; encrypted = null; });

@@ -3,46 +3,76 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://accounts.google.com/gsi/client; connect-src https://www.googleapis.com https://accounts.google.com/gsi/; img-src 'self' blob: data:; font-src blob: data:; style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style; frame-src 'self' https://accounts.google.com/gsi/ https://accounts.google.com/">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://accounts.google.com/gsi/client; connect-src https://www.googleapis.com https://accounts.google.com/gsi/; img-src 'self' blob: data:; font-src 'self' blob: data:; style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style; frame-src 'self' https://accounts.google.com/gsi/ https://accounts.google.com/">
 <meta name="referrer" content="no-referrer">
-<title>자기앞엽서 · PC에서 보기</title>
+<title>자기앞엽서 · 엽서 열람실</title>
 <link rel="stylesheet" href="view.css">
 </head>
 <body>
-<header>
-  <h1>자기앞엽서 <span>PC에서 보기·인쇄</span></h1>
-  <p class="note">기록은 이 브라우저 안에서만 풀려요. 어떤 서버로도 보내지 않고, 창을 닫으면 사라져요.</p>
+<header class="top">
+  <div class="sign" aria-label="엽서 열람실">
+    <svg class="string" viewBox="0 0 100 28" preserveAspectRatio="none" aria-hidden="true">
+      <line x1="50" y1="2" x2="9" y2="28" vector-effect="non-scaling-stroke"/>
+      <line x1="50" y1="2" x2="91" y2="28" vector-effect="non-scaling-stroke"/>
+      <circle cx="50" cy="2" r="1.6"/>
+    </svg>
+    <div class="plate"><div class="inner"><i></i>엽서 열람실<i></i></div></div>
+  </div>
+  <p class="lede">PC에서 지난 엽서를 넘겨 보고, 종이로 찍어요</p>
 </header>
 
 <main>
-  <section id="step-login" class="card">
-    <h2>1. 구글로 들어가기</h2>
-    <p>폰에서 드라이브 백업을 켠 것과 같은 구글 계정을 골라 주세요. 자기앞엽서 전용 폴더만 읽어요.</p>
-    <button id="login">구글로 들어가기</button>
+  <!-- 1. 들어가기 -->
+  <section id="step-login" class="desk">
+    <img class="friend bob" src="img/owl_0.webp" alt="" width="200" height="167">
+    <div class="card">
+      <span class="stamp" aria-hidden="true">1</span>
+      <h2>구글로 들어가기</h2>
+      <p>폰에서 드라이브 백업을 켠 것과 같은 구글 계정을 골라 주세요. 보관소 지기 부엉이가 자기앞엽서 전용 상자만 가져와요.</p>
+      <button id="login" class="desk-btn primary">구글로 들어가기</button>
+    </div>
   </section>
 
-  <section id="step-pw" class="card" hidden>
-    <h2>2. 백업 비밀번호</h2>
-    <p>폰에서 드라이브 백업을 켤 때 정한 비밀번호예요. <span id="made"></span></p>
-    <form id="pw-form" autocomplete="off">
-      <input id="pw" type="password" placeholder="백업 비밀번호" autocomplete="off">
-      <button type="submit">열기</button>
-    </form>
+  <!-- 2. 비밀번호 -->
+  <section id="step-pw" class="desk" hidden>
+    <img id="pw-owl" class="friend" src="img/owl_0.webp" alt="" width="200" height="167">
+    <div class="card">
+      <span class="stamp" aria-hidden="true">2</span>
+      <h2>상자 열기</h2>
+      <p>폰에서 드라이브 백업을 켤 때 정한 비밀번호를 넣어 주세요. <span id="made"></span></p>
+      <form id="pw-form" autocomplete="off">
+        <input id="pw" type="password" placeholder="백업 비밀번호" autocomplete="off" aria-label="백업 비밀번호">
+        <button type="submit" class="desk-btn primary">상자 열기</button>
+      </form>
+    </div>
   </section>
 
+  <!-- 3. 보기·인쇄 -->
   <section id="step-view" hidden>
-    <nav id="pages"></nav>
+    <nav id="pages" class="card shelf" aria-label="엽서 목록"></nav>
     <div class="viewer">
-      <div class="bar"><b id="title"></b><button id="print">인쇄·PDF로 저장</button></div>
+      <div class="bar">
+        <b id="title"></b>
+        <div class="press">
+          <span id="press-word" class="press-word" role="status"></span>
+          <button id="print" class="desk-btn primary">인쇄·PDF로 저장</button>
+          <img id="sloth" class="sloth" src="img/sloth_0.webp" alt="" width="96" height="113">
+        </div>
+      </div>
       <iframe id="frame" title="엽서 보기" sandbox="allow-same-origin allow-modals"></iframe>
     </div>
   </section>
 
-  <p id="msg" role="status"></p>
+  <!-- 기다리는 동안·알림: 꾸벅이는 친구와 한 문장 -->
+  <div id="wait" class="wait" hidden>
+    <img id="wait-art" src="img/owl_0.webp" alt="" width="64" height="54">
+    <span id="msg" role="status"></span>
+  </div>
 </main>
 
 <footer>
-  <a href="../">개인정보처리방침</a> · 이 페이지는 정적 파일이라 기록을 저장하지 않아요.
+  기록은 이 브라우저 안에서만 풀리고, 창을 닫으면 사라져요. 어떤 서버로도 보내지 않아요.<br>
+  <a href="../">개인정보처리방침</a>
 </footer>
 
 <script src="config.js"></script>
