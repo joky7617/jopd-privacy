@@ -19,7 +19,7 @@
     </svg>
     <div class="plate"><div class="inner"><i></i>엽서 열람실<i></i></div></div>
   </div>
-  <p class="lede">PC에서 지난 엽서를 넘겨 보고, 종이로 찍어요</p>
+  <p class="lede">지난 엽서를 넘겨 보고 종이로 찍거나, 받은 엽서를 열어 봐요</p>
 </header>
 
 <main>
@@ -31,6 +31,59 @@
       <h2>구글로 들어가기</h2>
       <p>폰에서 드라이브 백업을 켠 것과 같은 구글 계정을 골라 주세요. 보관소 지기 부엉이가 자기앞엽서 전용 상자만 가져와요.</p>
       <button id="login" class="desk-btn primary">구글로 들어가기</button>
+    </div>
+  </section>
+
+  <!-- 받은 엽서 열기: 앱이 없어도 (아이폰·PC) -->
+  <section id="mail-pick" class="desk">
+    <img class="friend bob" src="img/buddy_dog_1.webp" alt="" width="170" height="202">
+    <div class="card">
+      <span class="stamp stamp-mail" aria-hidden="true">편</span>
+      <h2>받은 엽서 열기</h2>
+      <p>누군가 보낸 엽서 파일(.jagiap)을 여기에 끌어다 놓거나 골라 주세요. 앱이 없어도 이 창에서 바로 열려요.</p>
+      <label id="drop" class="drop">
+        <input id="mail-file" type="file" accept=".jagiap" hidden>
+        <span>엽서 파일 고르기</span>
+      </label>
+    </div>
+  </section>
+
+  <section id="mail-pw" class="desk" hidden>
+    <div class="wax-wrap" aria-hidden="true"><div class="envelope"><div class="flap"></div><div class="wax">자</div></div></div>
+    <div class="card">
+      <h2 id="mail-pw-title">비밀번호로 잠긴 엽서예요</h2>
+      <p id="mail-pw-note"></p>
+      <form id="mail-pw-form" autocomplete="off">
+        <input id="mail-pass" type="password" placeholder="받은 비밀번호" autocomplete="off" aria-label="엽서 비밀번호">
+        <button type="submit" class="desk-btn primary">봉투 열기</button>
+      </form>
+      <button class="desk-btn back" type="button">다른 파일 고르기</button>
+    </div>
+  </section>
+
+  <section id="mail-wait" class="desk" hidden>
+    <div class="wax-wrap" aria-hidden="true"><div class="envelope"><div class="flap"></div><div class="wax">자</div></div></div>
+    <div class="card">
+      <h2 id="mail-wait-title"></h2>
+      <p id="mail-wait-note"></p>
+      <button class="desk-btn back" type="button">다른 파일 고르기</button>
+    </div>
+  </section>
+
+  <section id="mail-read" class="read" hidden>
+    <article class="postcard">
+      <div class="pc-head">
+        <div class="pc-from" id="pc-from"></div>
+        <div class="pc-stamp" aria-hidden="true"><div class="pc-mark" id="pc-mark"></div></div>
+      </div>
+      <img id="pc-photo" class="pc-photo" alt="엽서 사진" hidden>
+      <div id="pc-memo" class="pc-memo"></div>
+      <div id="pc-feel" class="pc-feel"></div>
+      <img id="pc-page" class="pc-page" alt="엽서에 끼워 둔 일기 한 장" hidden>
+    </article>
+    <div class="read-side">
+      <img class="friend" src="img/buddy_dog_2.webp" alt="" width="150" height="178">
+      <button class="desk-btn back" type="button">다른 엽서 열기</button>
     </div>
   </section>
 

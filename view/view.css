@@ -1,5 +1,7 @@
 /* 자기앞엽서 엽서 열람실: 앱과 같은 종이·잉크·간판·친구 */
 @font-face { font-family: "JagiapPen"; src: url("fonts/pen.woff") format("woff"); font-display: swap; }
+/* 받은 엽서의 글은 무슨 글자든 나오게 한글 전체 (엽서를 열 때만 내려받는다) */
+@font-face { font-family: "JagiapPenFull"; src: url("fonts/pen-full.woff") format("woff"); font-display: swap; }
 :root {
   --bg: #EDE3D4; --paper: #FAF3E8; --ink: #2C2B36; --sub: #7A7266; --line: #DCCFBC;
   --red: #B04A3A; --navy: #344A68; --enamel: #F3EBDD; --soft: rgba(44, 43, 54, 0.05);
@@ -124,3 +126,55 @@ footer a { color: var(--sub); }
 }
 @media print { body { background: none; } }
 #made { white-space: nowrap; }
+
+/* ---- 받은 엽서 열기 ---- */
+.stamp-mail { background: #547054; font-size: 22px; }
+/* 파일을 놓는 자리 (오려 붙이는 곳이라 점선) */
+.drop {
+  display: flex; align-items: center; justify-content: center; min-height: 76px; border-radius: 8px; cursor: pointer;
+  border: 2px dashed var(--line); background: var(--soft); font-family: var(--hand); font-size: 26px; color: var(--sub);
+  transition: background .2s ease, border-color .2s ease;
+}
+.drop:hover, .drop.over { border-color: var(--red); background: rgba(176, 74, 58, .06); color: var(--ink); }
+.desk-btn.back { margin-top: 12px; background: transparent; border-color: transparent; color: var(--sub); font-size: 22px; padding-left: 4px; }
+.desk-btn.back:hover { color: var(--ink); box-shadow: none; }
+/* 봉투 뒷면 + 실링왁스 (그림만, 내용은 안 보임) */
+.wax-wrap { width: 220px; flex-shrink: 0; display: grid; place-items: center; }
+.envelope { position: relative; width: 200px; height: 134px; background: var(--grain), var(--paper); border: 1px solid var(--line); border-radius: 4px; box-shadow: 0 6px 14px rgba(44,43,54,.12); transform: rotate(-3deg); overflow: hidden; }
+.envelope .flap { position: absolute; inset: 0; background: linear-gradient(to bottom right, transparent 49.4%, var(--line) 49.6%, transparent 50.4%) left / 50% 70% no-repeat, linear-gradient(to bottom left, transparent 49.4%, var(--line) 49.6%, transparent 50.4%) right / 50% 70% no-repeat; background-position: left top, right top; }
+.envelope .wax {
+  position: absolute; left: 50%; top: 62%; width: 54px; height: 54px; margin: -27px 0 0 -27px; border-radius: 50%;
+  background: radial-gradient(circle at 38% 34%, #B4453F, #8E2A2A 62%, #6E1F22); color: rgba(255, 228, 220, .85);
+  display: grid; place-items: center; font-family: var(--hand); font-size: 26px;
+  box-shadow: 0 2px 3px rgba(60, 10, 10, .35), inset 0 0 0 4px rgba(110, 31, 34, .55);
+}
+.opening .envelope { animation: lift .6s ease-in forwards; }
+@keyframes lift { to { transform: rotate(0) translateY(-10px) scale(.96); opacity: 0; } }
+/* 읽기: 엽서 한 장 */
+.read { display: flex; gap: 18px; align-items: flex-end; justify-content: center; margin-top: 22px; }
+.read[hidden] { display: none; }
+.postcard {
+  width: min(560px, 100%); background: var(--grain), var(--paper); border: 1px solid var(--line); border-radius: 4px;
+  padding: 22px 26px 26px; box-shadow: 0 2px 0 rgba(44,43,54,.06), 0 10px 22px rgba(44,43,54,.1); transform: rotate(-.6deg);
+  animation: arrive .5s ease-out both;
+}
+@keyframes arrive { from { opacity: 0; transform: translateY(14px) rotate(-2deg); } to { opacity: 1; transform: rotate(-.6deg); } }
+.pc-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+.pc-from { font-family: "JagiapPenFull", var(--hand); font-size: 26px; color: var(--sub); line-height: 1.3; white-space: pre-line; }
+.pc-stamp { width: 58px; height: 68px; flex-shrink: 0; background: #E6D5B8; border: 4px solid var(--paper); outline: 3px dotted var(--paper); outline-offset: -4px; box-shadow: 0 0 0 1px var(--line); display: grid; place-items: center; transform: rotate(3deg); }
+.pc-mark { white-space: pre-line; font-family: var(--hand); font-size: 18px; color: rgba(44,43,54,.55); text-align: center; line-height: 1.05; }
+.pc-photo { display: block; width: 100%; max-height: 420px; object-fit: cover; border-radius: 3px; margin: 16px 0 4px; box-shadow: 0 2px 6px rgba(44,43,54,.12); }
+.pc-memo {
+  font-family: "JagiapPenFull", var(--hand); font-size: 28px; line-height: 40px; color: var(--ink); white-space: pre-wrap; word-break: keep-all; margin-top: 14px;
+  background: repeating-linear-gradient(to bottom, transparent 0 39px, var(--line) 39px 40px);
+}
+.pc-feel { margin-top: 12px; display: flex; flex-wrap: wrap; gap: 6px; }
+.pc-feel span { background: var(--soft); border-radius: 12px; padding: 2px 10px; font-size: 14px; color: var(--sub); }
+.pc-page { display: block; width: 62%; margin: 18px auto 0; border: 1px solid var(--line); box-shadow: 0 4px 10px rgba(44,43,54,.12); transform: rotate(1.5deg); }
+.read-side { display: flex; flex-direction: column; align-items: center; }
+.read-side .friend { width: 150px; }
+@media (max-width: 760px) {
+  .read { flex-direction: column; align-items: center; }
+  .wax-wrap { width: 100%; }
+}
+@media (prefers-reduced-motion: reduce) { .postcard, .opening .envelope { animation: none; } }

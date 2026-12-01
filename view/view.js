@@ -75,6 +75,7 @@
       const md = (d.getMonth() + 1) + "월 " + d.getDate() + "일";
       $("made").textContent = "(" + (d.getFullYear() === new Date().getFullYear() ? md : d.getFullYear() + "년 " + md) + " 백업)";
       $("step-login").hidden = true;
+      $("mail-pick").hidden = true;
       $("step-pw").hidden = false;
       $("pw").focus();
       msg("");
@@ -91,8 +92,13 @@
   async function decrypt(buf, pwBytes) {
     const u8 = new Uint8Array(buf);
     const dv = new DataView(buf);
-    if (String.fromCharCode(u8[0], u8[1], u8[2], u8[3]) !== "JGAP" || u8[4] !== 2) throw new Error("자기앞엽서 파일이 아니에요");
+    if (String.fromCharCode(u8[0], u8[1], u8[2], u8[3]) !== "JGAP" || (u8[4] !== 1 && u8[4] !== 2)) throw new Error("자기앞엽서 파일이 아니에요");
     const iterations = dv.getInt32(5);
+    if (u8[4] === 1) {
+      // 예전 형식: 머리 + salt + iv(12) + GCM 암호문 하나
+      const key1 = await deriveKey(pwBytes, u8.slice(9, 25), iterations);
+      return new Uint8Array(await crypto.subtle.decrypt({ name: "AES-GCM", iv: u8.slice(25, 37), tagLength: 128 }, key1, u8.subarray(37)));
+    }
     const salt = u8.slice(9, 25);
     const prefix = u8.slice(25, 33);
     const header = u8.slice(0, 33);
@@ -236,6 +242,152 @@
     await sleep(1600);
     sloth(0, "");
   };
+
+
+  // ---- 받은 엽서 열기 (.jagiap, 앱의 MailFile·SealCodec 과 같은 형식) ---------------------------
+  // 머리: "JGML" + 버전(1·2) + 도착 시각(long) + 쓴 날(long, epochDay) + 잠금(1) + 보낸 이(writeUTF) + 내용 길이(int) + 내용
+  // 내용: 잠갔으면 CryptoBox 암호문, 아니면 SealCodec.encode 그대로. 모두 이 브라우저 안에서만 푼다.
+  const DAY = 86400000;
+  let mail = null; // { head, body }
+
+  // 자바 writeUTF (수정 UTF-8): 2바이트 길이 + 1~3바이트 글자
+  function readUTF(dv, u8, p) {
+    const n = dv.getUint16(p); p += 2;
+    const end = p + n; let out = "";
+    while (p < end) {
+      const a = u8[p++];
+      if (a < 0x80) out += String.fromCharCode(a);
+      else if ((a & 0xE0) === 0xC0) out += String.fromCharCode(((a & 0x1F) << 6) | (u8[p++] & 0x3F));
+      else { const b = u8[p++], c = u8[p++]; out += String.fromCharCode(((a & 0x0F) << 12) | ((b & 0x3F) << 6) | (c & 0x3F)); }
+    }
+    return [out, end];
+  }
+
+  function parseMail(buf) {
+    const u8 = new Uint8Array(buf), dv = new DataView(buf);
+    if (u8.length < 30 || String.fromCharCode(u8[0], u8[1], u8[2], u8[3]) !== "JGML") throw new Error("자기앞엽서 엽서 파일이 아니에요.");
+    if (u8[4] < 1 || u8[4] > 2) throw new Error("새 버전 앱에서 만든 엽서예요. 이 페이지를 새로고침해 주세요.");
+    const deliverAt = Number(dv.getBigInt64(5)), writtenDay = Number(dv.getBigInt64(13)), sealed = u8[21] !== 0;
+    const [from, p] = readUTF(dv, u8, 22);
+    const n = dv.getInt32(p);
+    if (n < 0 || p + 4 + n > u8.length) throw new Error("엽서 파일이 손상됐어요.");
+    const secret = sealed && deliverAt === writtenDay * DAY - 14 * 3600000 - 1;
+    return { head: { deliverAt, writtenDay, sealed, from, secret }, body: u8.slice(p + 4, p + 4 + n) };
+  }
+
+  // SealCodec.decode
+  function parsePayload(u8) {
+    const dv = new DataView(u8.buffer, u8.byteOffset, u8.byteLength);
+    let p = 0;
+    const v = u8[p++];
+    if (v !== 1 && v !== 2) throw new Error("읽을 수 없는 엽서예요.");
+    const ml = dv.getInt32(p); p += 4;
+    const memo = new TextDecoder().decode(u8.subarray(p, p + ml)); p += ml;
+    const fn = dv.getUint16(p); p += 2;
+    const feelings = [];
+    for (let i = 0; i < fn; i++) { const [w, q] = readUTF(dv, u8, p); feelings.push(w); p = q; }
+    p += 8; // 쓴 날 (머리에도 있다)
+    const bytes = () => { const n = dv.getInt32(p); p += 4; if (n < 0) return null; const b = u8.slice(p, p + n); p += n; return b; };
+    const photo = bytes();
+    const page = v >= 2 ? bytes() : null;
+    return { memo, feelings, photo, page };
+  }
+
+  const dayText = (epochDay) => {
+    const d = new Date(epochDay * DAY);
+    const md = (d.getUTCMonth() + 1) + "월 " + d.getUTCDate() + "일";
+    return d.getUTCFullYear() === new Date().getFullYear() ? md : d.getUTCFullYear() + "년 " + md;
+  };
+  const whenText = (ms) => {
+    const d = new Date(ms);
+    const md = (d.getMonth() + 1) + "월 " + d.getDate() + "일";
+    return d.getFullYear() === new Date().getFullYear() ? md : d.getFullYear() + "년 " + md;
+  };
+
+  const mailViews = ["mail-pick", "mail-pw", "mail-wait", "mail-read"];
+  function mailShow(id) {
+    $("step-login").hidden = id !== "mail-pick";
+    mailViews.forEach((v) => { $(v).hidden = v !== id; });
+  }
+
+  async function takeFile(file) {
+    if (!file) return;
+    msg("");
+    try {
+      if (file.size > 64 * 1024 * 1024) throw new Error("엽서 파일치고 너무 커요. 받은 .jagiap 파일이 맞는지 봐 주세요.");
+      mail = parseMail(await file.arrayBuffer());
+      const h = mail.head;
+      const who = h.from ? h.from + "님이 " : "";
+      if (!h.secret && h.deliverAt > Date.now()) {
+        // 미래 엽서: 도착 날까지는 봉투만 (보낸 사람이 정한 날을 지켜 준다)
+        $("mail-wait-title").textContent = whenText(h.deliverAt) + "에 열리는 엽서예요";
+        $("mail-wait-note").textContent = who + dayText(h.writtenDay) + "에 쓴 미래 엽서예요. 그날이 오면 이 파일을 다시 열어 주세요.";
+        mailShow("mail-wait");
+        return;
+      }
+      if (h.sealed) {
+        $("mail-pw-title").textContent = h.secret ? "비밀번호로 여는 비밀 엽서예요" : "비밀번호로 잠긴 엽서예요";
+        $("mail-pw-note").textContent = who + dayText(h.writtenDay) + "에 쓴 엽서예요. 함께 받은 비밀번호를 넣어 주세요.";
+        mailShow("mail-pw");
+        $("mail-pass").focus();
+        return;
+      }
+      await readMail(parsePayload(mail.body));
+    } catch (e) { mail = null; mailShow("mail-pick"); msg(e.message); }
+  }
+
+  $("mail-file").onchange = (ev) => { takeFile(ev.target.files[0]); ev.target.value = ""; };
+  const drop = $("drop");
+  ["dragenter", "dragover"].forEach((t) => drop.addEventListener(t, (e) => { e.preventDefault(); drop.classList.add("over"); }));
+  ["dragleave", "drop"].forEach((t) => drop.addEventListener(t, (e) => { e.preventDefault(); drop.classList.remove("over"); }));
+  drop.addEventListener("drop", (e) => takeFile(e.dataTransfer.files[0]));
+  // 창 아무 데나 떨어뜨려도 브라우저가 파일을 열어 버리지 않게
+  window.addEventListener("dragover", (e) => e.preventDefault());
+  window.addEventListener("drop", (e) => { e.preventDefault(); if (!$("mail-pick").hidden) takeFile(e.dataTransfer.files[0]); });
+
+  $("mail-pw-form").onsubmit = async (ev) => {
+    ev.preventDefault();
+    const pw = $("mail-pass").value;
+    if (!pw || !mail) return;
+    msg("봉투를 여는 중이에요", true, "owl_1");
+    let plain = null;
+    for (const bytes of pwVariants(pw)) {
+      try { plain = await decrypt(mail.body.buffer.slice(mail.body.byteOffset, mail.body.byteOffset + mail.body.byteLength), bytes); break; } catch (_) { /* 다음 방식 */ }
+    }
+    $("mail-pass").value = "";
+    if (!plain) { msg("비밀번호가 맞지 않아요. 한 번 더 넣어 주세요."); $("mail-pass").focus(); return; }
+    msg("");
+    try {
+      const payload = parsePayload(plain);
+      $("mail-pw").classList.add("opening");
+      await sleep(600);
+      $("mail-pw").classList.remove("opening");
+      await readMail(payload);
+    } catch (e) { msg(e.message); }
+  };
+
+  async function readMail(pl) {
+    const h = mail.head;
+    urls.forEach(URL.revokeObjectURL); urls = [];
+    $("pc-from").textContent = "From. " + (h.from || "누군가") + "\n" + dayText(h.writtenDay) + "에 쓴 엽서";
+    $("pc-mark").textContent = h.secret ? "비밀\n엽서" : "미래\n엽서";
+    const img = (el, bytes) => {
+      if (!bytes) { el.hidden = true; el.removeAttribute("src"); return; }
+      const u = URL.createObjectURL(new Blob([bytes])); urls.push(u);
+      el.src = u; el.hidden = false;
+    };
+    img($("pc-photo"), pl.photo);
+    img($("pc-page"), pl.page);
+    $("pc-memo").textContent = pl.memo;
+    $("pc-memo").hidden = !pl.memo;
+    const feel = $("pc-feel"); feel.textContent = "";
+    pl.feelings.forEach((w) => { const s = document.createElement("span"); s.textContent = w; feel.appendChild(s); });
+    mailShow("mail-read");
+  }
+
+  document.querySelectorAll(".desk-btn.back").forEach((b) => {
+    b.onclick = () => { mail = null; urls.forEach(URL.revokeObjectURL); urls = []; msg(""); mailShow("mail-pick"); };
+  });
 
   window.addEventListener("pagehide", () => { urls.forEach(URL.revokeObjectURL); urls = []; encrypted = null; });
 })();
