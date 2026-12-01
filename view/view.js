@@ -70,7 +70,10 @@
       if (!f) { msg("드라이브에 아직 엽서 상자가 없어요. 폰에서 「지금 백업하기」를 한 번 눌러 주세요."); return; }
       msg("상자를 안고 오는 중이에요", true);
       encrypted = await (await drive("/files/" + encodeURIComponent(f.id) + "?alt=media")).arrayBuffer();
-      $("made").textContent = "(" + new Date(f.modifiedTime).toLocaleDateString("ko-KR") + " 백업)";
+      const d = new Date(f.modifiedTime);
+      // 앱의 DateText 와 같게: "12월 1일", 올해가 아니면 해 먼저
+      const md = (d.getMonth() + 1) + "월 " + d.getDate() + "일";
+      $("made").textContent = "(" + (d.getFullYear() === new Date().getFullYear() ? md : d.getFullYear() + "년 " + md) + " 백업)";
       $("step-login").hidden = true;
       $("step-pw").hidden = false;
       $("pw").focus();
