@@ -1,0 +1,134 @@
+#!/usr/bin/env python3
+"""자기앞엽서 「축제가 열린 날」 우표용 전국 축제 목록 만들기.
+
+한국관광공사 TourAPI(국문 관광정보 서비스) 행사정보조회(searchFestival2)를 받아
+fest/<해>.tsv 로 쓴다. 앱은 이 파일을 통째로 받아 기기 안에서만 맞춰 본다 (위치를 보내지 않는다).
+
+- 인증키는 저장소 비밀값 TOUR_API_KEY (공공데이터포털 '일반 인증키(Decoding)'). 없으면 아무것도 하지 않는다.
+- 이미 있는 줄은 지우지 않는다: 지난 축제가 API 에서 빠져도 기록이 남게 (같은 id 는 새 값으로 바꾼다).
+- 형식: 첫 줄 "#jagiap-fest v1 ...", 그다음 "id\t이름\t시작(yyyyMMdd)\t끝\t위도\t경도" (앱 Festival.parse 와 같게).
+"""
+import datetime as dt
+import json
+import os
+import sys
+import time
+import urllib.parse
+import urllib.request
+
+API = "https://apis.data.go.kr/B551011/KorService2/searchFestival2"
+HEADER = "#jagiap-fest v1"
+OUT = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "fest")
+ROWS = 500
+
+
+def fetch(key, start):
+    """eventStartDate 이후 행사 전부 (쪽마다 받아 모은다)"""
+    items, page = [], 1
+    while True:
+        q = urllib.parse.urlencode({
+            "serviceKey": key, "MobileOS": "ETC", "MobileApp": "jagiap", "_type": "json",
+            "numOfRows": ROWS, "pageNo": page, "arrange": "A", "eventStartDate": start,
+        })
+        for attempt in range(3):
+            try:
+                with urllib.request.urlopen(f"{API}?{q}", timeout=30) as r:
+                    data = json.loads(r.read().decode("utf-8"))
+                break
+            except Exception as e:  # 잠깐 끊긴 것은 다시
+                if attempt == 2:
+                    raise
+                print(f"다시 시도 ({e})", file=sys.stderr)
+                time.sleep(5)
+        body = data.get("response", {}).get("body", {})
+        if not body:
+            raise RuntimeError(f"응답이 이상해요: {str(data)[:300]}")
+        got = body.get("items") or {}
+        got = got.get("item", []) if isinstance(got, dict) else []
+        if isinstance(got, dict):
+            got = [got]
+        items += got
+        total = int(body.get("totalCount") or 0)
+        if page * ROWS >= total or not got:
+            return items
+        page += 1
+
+
+def ymd(s):
+    s = str(s or "").strip()
+    try:
+        return dt.date(int(s[:4]), int(s[4:6]), int(s[6:8])) if len(s) == 8 else None
+    except ValueError:
+        return None
+
+
+def clean(s):
+    return " ".join(str(s or "").replace("\t", " ").split())
+
+
+def rows_of(items):
+    out = {}
+    for it in items:
+        cid, name = clean(it.get("contentid")), clean(it.get("title"))
+        s, e = ymd(it.get("eventstartdate")), ymd(it.get("eventenddate"))
+        try:
+            lat, lon = float(it.get("mapy")), float(it.get("mapx"))
+        except (TypeError, ValueError):
+            continue
+        if not cid or not name or s is None or not (33 <= lat <= 39 and 124 <= lon <= 132):
+            continue
+        e = e if e and e >= s else s
+        out[cid] = (cid, name, s, e, round(lat, 5), round(lon, 5))
+    return out
+
+
+def read(path):
+    rows = {}
+    if not os.path.exists(path):
+        return rows
+    with open(path, encoding="utf-8") as f:
+        for line in f.read().splitlines()[1:]:
+            p = line.split("\t")
+            if len(p) >= 6 and ymd(p[2]):
+                rows[p[0]] = (p[0], p[1], ymd(p[2]), ymd(p[3]) or ymd(p[2]), float(p[4]), float(p[5]))
+    return rows
+
+
+def write(path, year, rows, today):
+    lines = [f"{HEADER} year={year} updated={today.isoformat()} source=한국관광공사 TourAPI"]
+    for r in sorted(rows.values(), key=lambda r: (r[2], r[0])):
+        lines.append("\t".join([r[0], r[1], r[2].strftime("%Y%m%d"), r[3].strftime("%Y%m%d"), f"{r[4]:.5f}", f"{r[5]:.5f}"]))
+    text = "\n".join(lines) + "\n"
+    old = open(path, encoding="utf-8").read() if os.path.exists(path) else None
+    # 날짜만 바뀐 머리줄 때문에 커밋이 생기지 않게: 내용이 같으면 그대로 둔다
+    if old is not None and old.split("\n", 1)[-1] == text.split("\n", 1)[-1]:
+        return False
+    with open(path, "w", encoding="utf-8") as f:
+        f.write(text)
+    return True
+
+
+def main():
+    key = os.environ.get("TOUR_API_KEY", "").strip()
+    if not key:
+        print("TOUR_API_KEY 가 없어 건너뜀")
+        return 0
+    today = dt.date.today()
+    years = {today.year} | ({today.year - 1} if today.month == 1 else set()) | ({today.year + 1} if today.month == 12 else set())
+    fresh = rows_of(fetch(key, f"{min(years) - 1}1201"))
+    print(f"받은 행사 {len(fresh)}개")
+    os.makedirs(OUT, exist_ok=True)
+    for y in sorted(years):
+        path = os.path.join(OUT, f"{y}.tsv")
+        rows = read(path)
+        lo, hi = dt.date(y, 1, 1), dt.date(y, 12, 31)
+        for cid, r in fresh.items():
+            if r[2] <= hi and r[3] >= lo:
+                rows[cid] = r
+        changed = write(path, y, rows, today)
+        print(f"{y}: {len(rows)}개{' (바뀜)' if changed else ''}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -1,0 +1,32 @@
+name: festivals
+
+# 자기앞엽서 「축제가 열린 날」 우표: 전국 축제 목록(fest/<해>.tsv)을 일주일에 한 번 새로 받는다.
+# 인증키는 저장소 비밀값 TOUR_API_KEY. 없으면 아무것도 하지 않는다.
+on:
+  schedule:
+    - cron: "17 18 * * 0"   # 월요일 새벽 3시 17분 (한국 시각)
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: 축제 목록 받기
+        env:
+          TOUR_API_KEY: ${{ secrets.TOUR_API_KEY }}
+        run: python tools/fetch_festivals.py
+      - name: 바뀐 것만 올리기
+        run: |
+          git add fest || true
+          if git diff --cached --quiet; then echo "바뀐 것 없음"; exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "축제 목록 새로 받기"
+          git push
