@@ -14,6 +14,7 @@ import os
 import sys
 import time
 import urllib.parse
+import urllib.error
 import urllib.request
 
 API = "https://apis.data.go.kr/B551011/KorService2/searchFestival2"
@@ -30,11 +31,23 @@ def fetch(key, start):
             "serviceKey": key, "MobileOS": "ETC", "MobileApp": "jagiap", "_type": "json",
             "numOfRows": ROWS, "pageNo": page, "arrange": "A", "eventStartDate": start,
         })
+        req = urllib.request.Request(f"{API}?{q}", headers={"User-Agent": "Mozilla/5.0 (jagiap festival list)", "Accept": "application/json"})
         for attempt in range(3):
             try:
-                with urllib.request.urlopen(f"{API}?{q}", timeout=30) as r:
-                    data = json.loads(r.read().decode("utf-8"))
+                with urllib.request.urlopen(req, timeout=30) as r:
+                    raw = r.read().decode("utf-8", "replace")
+                try:
+                    data = json.loads(raw)
+                except ValueError:
+                    # 인증 오류 등은 JSON 이 아니라 XML 로 온다 → 그대로 보여 준다
+                    raise RuntimeError(f"JSON 이 아닌 응답: {raw[:400]}")
                 break
+            except urllib.error.HTTPError as e:
+                detail = e.read().decode("utf-8", "replace")[:400]
+                print(f"HTTP {e.code} {e.reason} / 응답: {detail}", file=sys.stderr)
+                if attempt == 2:
+                    raise
+                time.sleep(5)
             except Exception as e:  # 잠깐 끊긴 것은 다시
                 if attempt == 2:
                     raise
@@ -110,6 +123,11 @@ def write(path, year, rows, today):
 
 def main():
     key = os.environ.get("TOUR_API_KEY", "").strip()
+    # 공공데이터포털 'Encoding' 키(%2B·%3D 가 든 것)를 넣었으면 풀어서 쓴다 (그대로 두면 두 번 인코딩돼 거절된다)
+    if "%" in key:
+        key = urllib.parse.unquote(key)
+        print("Encoding 키로 보여 풀어서 씀")
+    print(f"키 길이 {len(key)}")
     if not key:
         print("TOUR_API_KEY 가 없어 건너뜀")
         return 0
