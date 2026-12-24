@@ -21,6 +21,9 @@ API = "https://apis.data.go.kr/B551011/KorService2/searchFestival2"
 HEADER = "#jagiap-fest v1"
 OUT = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "fest")
 ROWS = 500
+# [확정] 45일 넘게 이어지는 행사(상설 공연·연중 프로그램·수문장 교대식 등)는 뺀다.
+# "축제가 열린 날"이 날마다 붙으면 우표가 특별하지 않으므로.
+MAX_DAYS = 45
 
 
 def fetch(key, start):
@@ -91,6 +94,8 @@ def rows_of(items):
         if not cid or not name or s is None or not (33 <= lat <= 39 and 124 <= lon <= 132):
             continue
         e = e if e and e >= s else s
+        if (e - s).days + 1 > MAX_DAYS:
+            continue
         out[cid] = (cid, name, s, e, round(lat, 5), round(lon, 5))
     return out
 
@@ -138,7 +143,7 @@ def main():
     os.makedirs(OUT, exist_ok=True)
     for y in sorted(years):
         path = os.path.join(OUT, f"{y}.tsv")
-        rows = read(path)
+        rows = {k: r for k, r in read(path).items() if (r[3] - r[2]).days + 1 <= MAX_DAYS}
         lo, hi = dt.date(y, 1, 1), dt.date(y, 12, 31)
         for cid, r in fresh.items():
             if r[2] <= hi and r[3] >= lo:
